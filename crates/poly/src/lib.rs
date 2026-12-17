@@ -57,6 +57,8 @@ impl<F: Field> Polynomial<F> {
         acc
     }
 
+    // The goal of this algo is to get rid of the remainder's top term every iteration.
+    // The comments run thru 2 iterations for x^3+2x^2+3x+4 divided by x+1 (from the tests)
     fn div(&self, g: Polynomial<F>) -> DivResult<F> {
         if self.coefficients.len() == 0 || g.degree() > self.degree() {
             DivResult {
@@ -72,23 +74,40 @@ impl<F: Field> Polynomial<F> {
             let g_degree = g.degree().unwrap();
 
             while remainder_degree >= g_degree {
-                let lead_f = remainder.coefficients.get(remainder_degree).unwrap();
+                // 1, 1
+                let lead_r = remainder.coefficients.get(remainder_degree).unwrap();
+                // 1, 1
                 let lead_g = g.coefficients.get(g_degree);
-                let div_result = lead_f.mul(lead_g.unwrap().inverse().unwrap());
+                // 1, 1
+                let div_result = lead_r.mul(lead_g.unwrap().inverse().unwrap());
+                // 2, 1
                 let deg_diff = remainder_degree.sub(g_degree);
                 // div_result * X^deg_diff
+                // [2] = 1, [1] = 1
                 quotient.coefficients[deg_diff] = div_result;
                 let mut temp_quotient = Polynomial {
                     coefficients: vec![Field::ZERO; quotient.coefficients.len()],
                 };
                 for i in 0..g.coefficients.len() {
+                    // [2] = 1 * 1 = 1, [1] = 1 * 1 = 1
+                    // [3] = 1 * 1 = 1, [2] = 1 * 1 = 1
                     temp_quotient.coefficients[i + deg_diff] = div_result.mul(g.coefficients[i]);
                 }
                 for i in 0..remainder.coefficients.len() {
+                    // [0] = 4 - 0 = 4, [0] = 4 - 0 = 4
+                    // [1] = 3 - 0 = 3, [1] = 3 - 1 = 2
+                    // [2] = 2 - 1 = 1, [2] = 1 - 1 = 0
+                    // [3] = 1 - 1 = 0
                     remainder.coefficients[i] =
                         remainder.coefficients[i].sub(temp_quotient.coefficients[i]);
                 }
+
+                // remainder = [4, 3, 1, 0], [4, 2, 0]
+                // g = [1, 1], [1, 1]
                 remainder = Polynomial::new(remainder.coefficients);
+                if remainder.degree() == None {
+                    break;
+                }
                 remainder_degree = remainder.degree().unwrap();
             }
             DivResult {
@@ -167,27 +186,37 @@ impl<F: Field> Polynomial<F> {
     }
 
     // Steps for Synthetic Division:
-    //      1. take in a poly of the form x-a or x+a
+    //      1. take in a poly of the form x-a or x+a (monic: largest term coeff is 1)
     //      2. find what makes the poly result to zero by flipping the sign of the const_a
     //      3. start a loop:
     //      4. for every coefficient c, multiply by const_a and then add the product to the next c
     //      5. the accumulator value gets saved for the result polynomial
     //      6. the final multiplication result is the remainder
+    // Example in comments shows the iterations for: x^2+5x+6 divided by x-2
     fn synthetic_div(&self, g: Polynomial<F>) -> SyntheticDivResult<F> {
-        let a = g.coefficients[0].neg();
+        // For x-2 the root is 2, we flip -2 to become 2 so (2)-2=0
+        let g_root = g.coefficients[0].neg();
         // Accumulator starts with largest degree coefficient
+        // 1 in [6, 5, 1]
         let mut acc = self.coefficients[self.degree().unwrap()];
+        // result = [1, 1]
         let mut result = Polynomial {
             coefficients: vec![acc; self.degree().unwrap()],
         };
 
+        // Traverse in reverse order (2 iter only for the example)
         for i in (0..self.coefficients.len() - 1).rev() {
-            acc = acc.mul(a) + self.coefficients[i];
+            // acc = 1 * 2 + 5 (coefficients[1]) = 7, acc = 7 * 2 + 6 = 20
+            acc = acc.mul(g_root) + self.coefficients[i];
+            // i = 1, i = 0
             if i > 0 {
+                // result.coefficients[0] = 7
                 result.coefficients[i - 1] = acc;
             }
         }
 
+        // result.coefficients = [7, 1]
+        // remainder = acc = 20
         SyntheticDivResult {
             poly: result,
             remainder: acc,
@@ -369,8 +398,10 @@ mod tests {
 
     #[test]
     fn test_monic_divisor_nonzero_remainder() {
+        // x^3+2x^2+3x+4
         let f_coeffs: Vec<Goldilocks> =
             vec![Goldilocks(4), Goldilocks(3), Goldilocks(2), Goldilocks(1)];
+        // x+1
         let g_coeffs: Vec<Goldilocks> = vec![Goldilocks(1), Goldilocks(1)];
         let quotient_coeffs: Vec<Goldilocks> = vec![Goldilocks(2), Goldilocks(1), Goldilocks(1)];
         let remainder_coeffs: Vec<Goldilocks> = vec![Goldilocks(2)];
@@ -505,6 +536,7 @@ mod tests {
 
     #[test]
     fn test_synthetic_div() {
+        // 3x^3-5x^2+x-2
         let f_coeffs: Vec<Goldilocks> = vec![
             Goldilocks(2).neg(),
             Goldilocks(1),
@@ -512,6 +544,7 @@ mod tests {
             Goldilocks(3),
         ];
         let f = Polynomial::new(f_coeffs);
+        // x-2
         let g_coeffs: Vec<Goldilocks> = vec![Goldilocks(2).neg(), Goldilocks(1)];
         let g = Polynomial::new(g_coeffs);
         let expected_coeffs: Vec<Goldilocks> = vec![Goldilocks(3), Goldilocks(1), Goldilocks(3)];
@@ -541,6 +574,7 @@ mod tests {
         let omega_pow3 = omega_pow2 * omega;
         let omega_pow4 = omega_pow3 * omega;
         let omega_pow5 = omega_pow4 * omega;
+        // Order matters here. Omega^4 is the smallest
         let points: Vec<(Goldilocks, Goldilocks)> = vec![
             (omega_pow4, Goldilocks(3)),
             (omega_pow5, Goldilocks(1)),
@@ -549,8 +583,40 @@ mod tests {
         ];
         let z = Goldilocks(5);
         let interpolated: Polynomial<Goldilocks> = Polynomial::<Goldilocks>::interpolate(&points);
+        // Barycentric evals take the y points
         let evals = vec![points[0].1, points[1].1, points[2].1, points[3].1];
         let barycentric_eval: Goldilocks = Polynomial::<Goldilocks>::barycentric_eval(z, evals);
         assert_eq!(interpolated.eval(z), barycentric_eval);
+    }
+
+    #[test]
+    fn test_div_by_vanishing_poly() {
+        let a_points: Vec<(Goldilocks, Goldilocks)> = vec![
+            (Goldilocks(1), Goldilocks(2)),
+            (Goldilocks(2), Goldilocks(4)),
+        ];
+        let b_points: Vec<(Goldilocks, Goldilocks)> = vec![
+            (Goldilocks(1), Goldilocks(3)),
+            (Goldilocks(2), Goldilocks(5)),
+        ];
+        let o_points: Vec<(Goldilocks, Goldilocks)> = vec![
+            (Goldilocks(1), Goldilocks(6)),
+            (Goldilocks(2), Goldilocks(20)),
+        ];
+
+        let a_interpolated: Polynomial<Goldilocks> = Polynomial::<Goldilocks>::interpolate(&a_points);
+        let b_interpolated: Polynomial<Goldilocks> = Polynomial::<Goldilocks>::interpolate(&b_points);
+        let o_interpolated: Polynomial<Goldilocks> = Polynomial::<Goldilocks>::interpolate(&o_points);
+
+        let z_h: Polynomial<Goldilocks> = Polynomial::<Goldilocks>::new(vec![
+            Goldilocks(2), Goldilocks(3).neg(), Goldilocks(1)
+        ]);
+
+        let c = a_interpolated.mul(b_interpolated).sub(o_interpolated);
+        let result = c.div(z_h);
+
+
+        assert_eq!(result.quotient.coefficients[0], Goldilocks(4));
+        assert_eq!(result.remainder.coefficients, vec![]);
     }
 }

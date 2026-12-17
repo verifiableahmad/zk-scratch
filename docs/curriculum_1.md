@@ -20,6 +20,10 @@ Implement the Goldilocks prime field ($p = 2^{64} - 2^{32} + 1$). You will build
 * **Plonky3**: `p3-goldilocks` crate.
 * **Winterfell**: `winter-math` crate (specifically their 64-bit prime field implementations).
 
+**6. Suggested Reading (Paper)**
+
+* *Modular Multiplication Without Trial Division* by Peter Montgomery (Mathematics of Computation, 1985): Three pages. Read after your naive `% p` field passes its tests. It introduces Montgomery reduction, which many production field libraries use to avoid division. Afterward, compare it with how Plonky3 uses the special form of the Goldilocks prime to reduce without it.
+
 ---
 
 # Stage 2: Polynomials & the NTT
@@ -83,6 +87,10 @@ The stage is complete when all six pass over random inputs at sizes up to 2¹²:
 
 Test 6 is the stage's real exit criterion — it cannot pass without correct coset handling, and correct coset handling is what the rest of the system is built on.
 
+## 7. Suggested Reading (Paper)
+
+- **Cooley & Tukey, "An Algorithm for the Machine Calculation of Complex Fourier Series" (Mathematics of Computation, 1965).** Five pages. Read once the acceptance tests pass. It works over ℂ, but the split into half-size transforms is the same one your recursive NTT performs.
+
 ---
 
 ## Stage 3: Transcript
@@ -106,6 +114,10 @@ Implement three components in a single crate: A SHA-256 hash function (passing N
 * **Plonky3**: `p3-challenger` (sponge-based transcript) and `p3-commit` (Merkle trees).
 * **arkworks**: `ark-sponge` (cryptographic sponge functions used for Fiat-Shamir).
 
+**6. Suggested Reading (Paper)**
+
+* *How to Prove Yourself: Practical Solutions to Identification and Signature Problems* by Fiat and Shamir (CRYPTO 1986): Short. Most of it is an identification scheme; the part to focus on is how it becomes a signature scheme by replacing the verifier's random challenge with a hash. That is the same move your transcript makes. Read after your transcript works.
+
 ---
 
 ## Stage 4: Sumcheck
@@ -127,6 +139,10 @@ Build a `MultilinearPoly` struct that operates over $n$ variables with $2^n$ eva
 **5. Reference Implementations**
 
 * **arkworks-ext/Spartan**: Reference implementations of multilinear extensions and sumcheck in the broader Arkworks ecosystem.
+
+**6. Suggested Reading (Paper)**
+
+* *Spartan: Efficient and General-Purpose zkSNARKs Without Trusted Setup* by Srinath Setty (CRYPTO 2020): Shows sumcheck doing real work, reducing the check of a whole R1CS instance to sumcheck claims. Pairs with the Spartan reference implementation above. Focus on the sumcheck-based reduction; the polynomial-commitment parts can be skipped on a first read.
 
 ---
 
@@ -152,6 +168,10 @@ Implement the FRI prover and verifier. The prover will execute the commit phase,
 * **Winterfell**: `winter-fri` crate (a robust, heavily optimized FRI implementation).
 * **Plonky3**: `p3-fri` crate.
 
+**6. Suggested Reading (Paper)**
+
+* *A summary on the FRI low degree test* by Ulrich Haböck (IACR ePrint 2022/1216): A compact account of FRI's commit and query phases and its soundness analysis, in cleaner notation than the original paper. Read after your prover and verifier agree. Note: this is an ePrint survey, not a peer-reviewed conference paper.
+
 ---
 
 ## Stage 6: STARK
@@ -176,3 +196,7 @@ Build a complete Fibonacci proof system. You will generate an execution trace of
 
 * **Winterfell**: `winter-prover` and `winter-verifier` crates.
 * **Plonky3**: The main `plonky3` crate integrating all prior primitives into a STARK.
+
+**6. Suggested Reading (Paper)**
+
+* *ethSTARK Documentation* by StarkWare (IACR ePrint 2021/582): A specification of a production STARK, covering the protocol end to end along with concrete parameter and soundness choices. Easier to follow than the original STARK paper, and useful for comparing your Fibonacci prover against a real design. Note: this is a technical specification on ePrint, not a peer-reviewed paper.
