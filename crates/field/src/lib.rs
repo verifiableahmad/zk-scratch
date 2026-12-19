@@ -38,7 +38,7 @@ pub struct Goldilocks(pub u64);
 
 impl Goldilocks {
     pub const PRIME: u64 = 0xFFFFFFFF00000001; // 2^64 - 2^32 + 1
-    const GENERATOR: u64 = 7;
+    pub const GENERATOR: u64 = 7;
 }
 
 impl Field for Goldilocks {

@@ -604,19 +604,96 @@ mod tests {
             (Goldilocks(2), Goldilocks(20)),
         ];
 
-        let a_interpolated: Polynomial<Goldilocks> = Polynomial::<Goldilocks>::interpolate(&a_points);
-        let b_interpolated: Polynomial<Goldilocks> = Polynomial::<Goldilocks>::interpolate(&b_points);
-        let o_interpolated: Polynomial<Goldilocks> = Polynomial::<Goldilocks>::interpolate(&o_points);
+        let a_interpolated: Polynomial<Goldilocks> =
+            Polynomial::<Goldilocks>::interpolate(&a_points);
+        let b_interpolated: Polynomial<Goldilocks> =
+            Polynomial::<Goldilocks>::interpolate(&b_points);
+        let o_interpolated: Polynomial<Goldilocks> =
+            Polynomial::<Goldilocks>::interpolate(&o_points);
 
-        let z_h: Polynomial<Goldilocks> = Polynomial::<Goldilocks>::new(vec![
-            Goldilocks(2), Goldilocks(3).neg(), Goldilocks(1)
-        ]);
+        let z_h: Polynomial<Goldilocks> =
+            Polynomial::<Goldilocks>::new(vec![Goldilocks(2), Goldilocks(3).neg(), Goldilocks(1)]);
 
         let c = a_interpolated.mul(b_interpolated).sub(o_interpolated);
         let result = c.div(z_h);
 
-
         assert_eq!(result.quotient.coefficients[0], Goldilocks(4));
         assert_eq!(result.remainder.coefficients, vec![]);
+    }
+
+    #[test]
+    fn test_vanishing_poly_on_subgroup_and_coset() {
+        let points_length_log2: u32 = 2; // size of H is 4
+        // 281474976710656
+        let omega = Goldilocks::root_of_unity(points_length_log2);
+        let omega_pow2 = omega * omega;
+        let omega_pow3 = omega_pow2 * omega;
+        // this is 1 since it's omega^4
+        let omega_pow4 = omega_pow3 * omega;
+
+        // subgroup H
+        let sg_points = vec![
+            omega_pow4,
+            omega,
+            omega_pow2,
+            omega_pow3,
+        ];
+
+        // gH coset points
+        let coset_points = vec![
+            omega_pow4.mul(Goldilocks(Goldilocks::GENERATOR)),
+            omega.mul(Goldilocks(Goldilocks::GENERATOR)),
+            omega_pow2.mul(Goldilocks(Goldilocks::GENERATOR)),
+            omega_pow3.mul(Goldilocks(Goldilocks::GENERATOR)),
+        ];
+
+        // Vanishing polynomial: X^4-1
+        let z_h = Polynomial::new(vec![
+            Goldilocks(1).neg(),
+            Goldilocks::ZERO,
+            Goldilocks::ZERO,
+            Goldilocks::ZERO,
+            Goldilocks(1),
+        ]);
+
+        let mut cp_result: Vec<Goldilocks> = vec![];
+        for cp in coset_points.iter() {
+            cp_result.push(z_h.eval(*cp));
+        }
+
+        assert_eq!(
+            coset_points,
+            vec![
+                Goldilocks(7),
+                Goldilocks(1970324836974592),
+                Goldilocks(18446744069414584314),
+                Goldilocks(18444773744577609729),
+            ]
+        );
+
+        assert_eq!(
+            cp_result,
+            vec![
+                Goldilocks(2400),
+                Goldilocks(2400),
+                Goldilocks(2400),
+                Goldilocks(2400),
+            ]
+        );
+
+        let mut sg_result: Vec<Goldilocks> = vec![];
+        for sgp in sg_points.iter() {
+            sg_result.push(z_h.eval(*sgp));
+        }
+
+        assert_eq!(
+            sg_result,
+            vec![
+                Goldilocks::ZERO,
+                Goldilocks::ZERO,
+                Goldilocks::ZERO,
+                Goldilocks::ZERO,
+            ]
+        );
     }
 }
